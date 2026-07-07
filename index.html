@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>CLAI — Multi-Model Signal Rack</title>
+<meta name="description" content="CLAI: a multi-model AI chat console. Run up to 8 providers in parallel, mix personas, and route prompts like a signal rack.">
+<meta name="theme-color" content="#0B0E16">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<script src="https://js.puter.com/v2/"></script>
+</head>
+<body>
+
+<div class="app">
+
+  <!-- ===== Top bar ===== -->
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 32 32" width="22" height="22">
+          <rect x="3" y="7" width="4" height="18" rx="1.5" fill="#7C5CFC"/>
+          <rect x="10" y="3" width="4" height="26" rx="1.5" fill="#34D2C6"/>
+          <rect x="17" y="11" width="4" height="14" rx="1.5" fill="#F5A623"/>
+          <rect x="24" y="1" width="4" height="28" rx="1.5" fill="#EDEFF5" opacity="0.35"/>
+        </svg>
+      </span>
+      <span class="brand-name">CL<span class="brand-l">A</span>I</span>
+      <span class="brand-sub">signal rack</span>
+    </div>
+    <div class="topbar-actions">
+      <span class="live-indicator" id="liveCount">0 live</span>
+      <button class="btn ghost" id="btnPrompts" type="button">Prompt library</button>
+      <button class="btn ghost" id="btnPersonas" type="button">Personas</button>
+    </div>
+  </header>
+
+  <div class="layout">
+
+    <!-- ===== Left: channel-strip rack ===== -->
+    <aside class="rack" id="rack" aria-label="Provider channel strips">
+      <div class="rack-head">
+        <h2>Rack</h2>
+        <span class="rack-hint">tap a strip to configure</span>
+      </div>
+      <div class="strips" id="strips"><!-- channels injected by app.js --></div>
+      <button type="button" class="add-channel-btn" id="addChannelBtn">+ Add AI channel</button>
+    </aside>
+
+    <!-- ===== Center: chat ===== -->
+    <main class="console">
+      <div class="transcript" id="transcript">
+        <div class="empty-state" id="emptyState">
+          <p class="empty-title">Nothing on the desk yet.</p>
+          <p class="empty-sub">Power on a channel strip, pick a persona, and send a prompt — every enabled provider answers in its own lane.</p>
+        </div>
+      </div>
+
+      <form class="composer" id="composer">
+        <textarea id="promptInput" placeholder="Write a prompt…" rows="1" required></textarea>
+        <div class="composer-actions">
+          <select id="personaSelect" class="persona-select" title="Active persona"></select>
+          <label class="combine-toggle" title="Merge all channel replies into one synthesized answer">
+            <input type="checkbox" id="combineToggle">
+            <span>Combine</span>
+          </label>
+          <select id="combinerSelect" class="persona-select" title="Which channel writes the combined answer" hidden></select>
+          <button type="submit" class="btn primary" id="sendBtn">Send</button>
+        </div>
+      </form>
+    </main>
+
+  </div>
+</div>
+
+<!-- ===== Slot config drawer ===== -->
+<div class="drawer" id="slotDrawer" hidden>
+  <div class="drawer-panel">
+    <div class="drawer-head">
+      <h3 id="drawerTitle">Channel 1</h3>
+      <button class="btn ghost icon-only" id="drawerClose" type="button">✕</button>
+    </div>
+    <div class="drawer-body">
+      <label class="field">
+        <span>Label</span>
+        <input type="text" id="slotLabel" maxlength="24" placeholder="e.g. Claude, GPT, Grok…">
+      </label>
+      <label class="field">
+        <span>Model</span>
+        <select id="slotModel"></select>
+      </label>
+      <p class="field-note">Powered by <a href="https://puter.com" target="_blank" rel="noopener">Puter.js</a> — free, no API key. The first time you send a message, a small Puter sign-in popup may appear once; that's how the free access is authenticated, and it's separate from this app.</p>
+
+      <label class="field checkbox">
+        <input type="checkbox" id="slotCustomToggle">
+        <span>Use my own API key instead</span>
+      </label>
+
+      <div id="customFields" hidden>
+        <label class="field">
+          <span>Request format</span>
+          <select id="slotFormat"></select>
+        </label>
+        <label class="field">
+          <span>Model ID</span>
+          <input type="text" id="slotCustomModel" placeholder="e.g. claude-sonnet-4-6" class="mono">
+        </label>
+        <label class="field">
+          <span>API endpoint</span>
+          <input type="text" id="slotEndpoint" placeholder="https://api.example.com/v1/…" class="mono">
+        </label>
+        <label class="field">
+          <span>API key</span>
+          <input type="password" id="slotKey" placeholder="sk-…" class="mono" autocomplete="off">
+        </label>
+        <label class="field checkbox">
+          <input type="checkbox" id="slotRemember">
+          <span>Remember key on this device (localStorage)</span>
+        </label>
+        <p class="field-note">Your key is sent only from your browser directly to the endpoint you enter — nothing is proxied through this app or Puter. If a provider blocks browser-origin calls (CORS), that request will fail; that's the provider's restriction, not a bug here.</p>
+      </div>
+
+      <div class="drawer-actions">
+        <button class="btn danger ghost" id="slotClear" type="button">Remove channel</button>
+        <button class="btn primary" id="slotSave" type="button">Save</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== Personas drawer ===== -->
+<div class="drawer" id="personaDrawer" hidden>
+  <div class="drawer-panel">
+    <div class="drawer-head">
+      <h3>Personas</h3>
+      <button class="btn ghost icon-only" id="personaDrawerClose" type="button">✕</button>
+    </div>
+    <div class="drawer-body">
+      <div id="personaList" class="stack-list"></div>
+      <div class="field-group">
+        <input type="text" id="newPersonaName" placeholder="Persona name">
+        <textarea id="newPersonaPrompt" placeholder="System prompt…" rows="3"></textarea>
+        <button class="btn primary" id="addPersona" type="button">Add persona</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== Prompt library drawer ===== -->
+<div class="drawer" id="promptDrawer" hidden>
+  <div class="drawer-panel">
+    <div class="drawer-head">
+      <h3>Prompt library</h3>
+      <button class="btn ghost icon-only" id="promptDrawerClose" type="button">✕</button>
+    </div>
+    <div class="drawer-body">
+      <div id="promptList" class="stack-list"></div>
+      <div class="field-group">
+        <input type="text" id="newPromptName" placeholder="Prompt name">
+        <textarea id="newPromptText" placeholder="Prompt text…" rows="3"></textarea>
+        <button class="btn primary" id="addPrompt" type="button">Save prompt</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
